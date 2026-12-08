@@ -20,3 +20,18 @@ Issue: https://github.com/options0179/RE-DAY/issues/2
 - HTTP 상태 502는 `GlobalExceptionHandler` 코드상 예상이며 HTTP 요청으로는 확인하지 않았다.
 - JDK 25(기본값)에서는 Lombok 처리가 되지 않아 컴파일에 실패했다.
 - 프로덕션 코드는 수정하지 않았다.
+
+## 추가 실행: HTTP 동시 제출 강제 (2026-12-08)
+
+`SessionConcurrentSubmitHttpTest`. 분석(Mock)에서 두 요청을 `CyclicBarrier`로 만나게 해, 둘 다 버전 검사를 지난 뒤 저장하도록 강제했다. 10회 반복.
+
+| 항목 | 기대 | 실측 (10회 모두 동일) |
+|---|---|---|
+| HTTP 상태 | 201, 409 | 201, **502** |
+| 실패 응답의 `error` | 충돌 안내 | `could not execute statement [Unique index or primary key violation: ...` (DB 오류 문구가 그대로 노출) |
+| 분석 호출 | - | 2회 |
+| 저장된 단계 / `stateVersion` | 1 / 2 | 1 / 2 |
+
+- 위 비고의 "502는 코드상 예상"은 이 실행으로 확인됐다.
+- 프런트의 안내 문구는 화면으로 확인하지 않았다. 코드상 409가 아니면 "응답을 반영하지 못했어요"를 띄운다.
+- 겹침을 강제한 재현이며 실제 발생 빈도는 미측정. Gemini 호출 0회.
