@@ -98,11 +98,7 @@ public class SessionService {
 
     // Reject stale submissions before spending time on Gemini or writing a second copy of a step.
     if (session.getStateVersion() != request.expectedStateVersion()) {
-      StepView latest = stepRepository.findBySessionIdAndStepIndex(sessionId, session.getCurrentStepIndex() - 1)
-          .map(step -> toStepView(step, session))
-          .orElse(null);
-      throw new ApiException(org.springframework.http.HttpStatus.CONFLICT, "다른 요청이 먼저 처리되어 상태가 바뀌었습니다",
-          new ConflictView(session.getStateVersion(), latest));
+      throw conflict(session);
     }
     if (request.stepIndex() != session.getCurrentStepIndex()) {
       throw ApiException.badRequest("stepIndex가 현재 진행 단계와 일치하지 않습니다");
@@ -118,27 +114,36 @@ public class SessionService {
     // Analyze before persisting so a failed model response cannot leave a half-written step.
     SceneAnalysisResult result = sceneAnalysisService.analyze(job.getName(), template.getNarrative(), request.responseText());
 
+    // NFR-LOCK-01: another request may have committed during analysis, so advance only if the version is unchanged.
+    boolean advanced = sessionRepository.advance(sessionId, request.expectedStateVersion(), Instant.now()) == 1;
+    // The bulk update cleared the persistence context, so read the committed state again.
+    ExperienceSession current = requireOwned(userId, sessionId);
+    if (!advanced) {
+      throw conflict(current);
+    }
+
     ExperienceStep step = new ExperienceStep();
     step.setId(UUID.randomUUID().toString());
-    step.setSessionId(session.getId());
-    step.setStepIndex(session.getCurrentStepIndex());
+    step.setSessionId(sessionId);
+    step.setStepIndex(request.stepIndex());
     step.setSituationTitle(template.getTitle());
     step.setSituationNarrative(template.getNarrative());
     step.setTimePressure(template.getTimePressure());
     step.setResponseText(request.responseText());
     step.setSubmittedAt(Instant.now());
     applyAnalysis(step, result);
-    step.setFinalStep(session.getCurrentStepIndex() == session.getTotalSteps() - 1);
+    step.setFinalStep(request.stepIndex() == current.getTotalSteps() - 1);
     stepRepository.save(step);
 
-    session.setCurrentStepIndex(session.getCurrentStepIndex() + 1);
-    session.setStateVersion(session.getStateVersion() + 1);
-    session.setDraftResponse(null);
-    session.setStatus(SessionStatus.IN_PROGRESS);
-    session.setUpdatedAt(Instant.now());
-    sessionRepository.save(session);
+    return toStepView(step, current);
+  }
 
-    return toStepView(step, session);
+  private ApiException conflict(ExperienceSession session) {
+    StepView latest = stepRepository.findBySessionIdAndStepIndex(session.getId(), session.getCurrentStepIndex() - 1)
+        .map(step -> toStepView(step, session))
+        .orElse(null);
+    return new ApiException(org.springframework.http.HttpStatus.CONFLICT, "다른 요청이 먼저 처리되어 상태가 바뀌었습니다",
+        new ConflictView(session.getStateVersion(), latest));
   }
 
   @Transactional
