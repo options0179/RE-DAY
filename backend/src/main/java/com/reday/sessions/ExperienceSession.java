@@ -10,12 +10,15 @@ import java.time.Instant;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.DynamicUpdate;
 
 @Entity
 @Table(name = "experience_sessions")
 @Getter
 @Setter
 @NoArgsConstructor
+// NFR-LOCK-01: 바꾼 컬럼만 UPDATE해, 임시저장이 그 사이 진행된 단계와 버전을 옛 값으로 덮어쓰지 않게 한다.
+@DynamicUpdate
 public class ExperienceSession {
 
   @Id

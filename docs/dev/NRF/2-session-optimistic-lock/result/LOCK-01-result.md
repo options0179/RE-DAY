@@ -45,3 +45,11 @@ Issue: https://github.com/options0179/RE-DAY/issues/2
 | 순차적으로 늦게 온 요청 | pass |
 | 같은 버전 동시 제출 | **pass** — HTTP 10회 모두 201·409, 저장 1건, 분석 호출은 2회 |
 | 제출 커밋 뒤 임시저장 | **fail (미수정)** — 버전 2→1, 단계 1→0 |
+
+## 임시저장 수정 후 (2026-12-08)
+
+`ExperienceSession`에 `@DynamicUpdate` 적용. `mvn -o test` (JDK 21) **22개 모두 통과**. Gemini 호출 0회.
+
+- 제출 커밋 뒤 임시저장: `stateVersion=2`, `currentStepIndex=1` 유지, 다음 단계 제출 성공.
+- 현재 판정: 기준 3개 모두 **pass**.
+- 확인하지 않은 것: 제출보다 늦게 도착한 임시저장은 이전 답변 글을 `draftResponse`에 남길 수 있다(코드상). 진행 단계와 버전에는 영향이 없다.

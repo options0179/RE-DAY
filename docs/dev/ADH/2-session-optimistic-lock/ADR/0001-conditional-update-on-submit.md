@@ -13,4 +13,4 @@ Issue: https://github.com/options0179/RE-DAY/issues/2
 
 ## 남는 것
 - 겹친 요청은 분석(Gemini)을 여전히 2회 호출한다.
-- 임시저장의 전체 컬럼 덮어쓰기는 이 결정의 범위 밖이다.
+- 임시저장의 전체 컬럼 덮어쓰기는 `@DynamicUpdate`로 바꾼 컬럼만 저장하게 해 해결했다.
